@@ -1,0 +1,46 @@
+name: Update existing Ecwid products with vegetable images
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry = check only, test = first 3 plants, all = every plant"
+        default: dry
+        type: choice
+        options:
+          - dry
+          - test
+          - all
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the upload
+        env:
+          ECWID_STORE_ID: ${{ secrets.ECWID_STORE_ID }}
+          ECWID_SECRET_TOKEN: ${{ secrets.ECWID_SECRET_TOKEN }}
+          MODE: ${{ github.event.inputs.mode }}
+        run: |
+          case "$MODE" in
+            dry)  python update_ecwid_images.py . --dry ;;
+            test) python update_ecwid_images.py . --limit 3 ;;
+            all)  python update_ecwid_images.py . ;;
+          esac
+
+      - name: Show the image addresses
+        if: ${{ github.event.inputs.mode != 'dry' }}
+        run: cat ecwid-image-urls.csv
+
+      - name: Save the image addresses as a download
+        if: ${{ github.event.inputs.mode != 'dry' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecwid-image-urls
+          path: ecwid-image-urls.csv
